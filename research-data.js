@@ -491,7 +491,7 @@ const allProjects=[
     ],
     [
      "在固定工艺里做设计",
-     "为了让显示器便宜、不易碎，薄膜选用 PET 塑料，光栅由 Dexerials 以卷对卷 UV 纳米压印复制。工艺不是我能改的，所以我把它的限制逐条弄清楚，当作设计输入。母版写在 100 nm 的网格上，于是我把光栅周期从约 409 nm 改到 400 nm：三组光栅（包括 45° 那一组）都能落在网格上，矢量依然闭合。深度公差是 ±20 nm，足以淹没任何细小的深度差，所以所有光栅共用一个深度；我改用线宽来平衡入耦效率和出射均匀性，并保证每条脊不窄于 150 nm。"
+     "为了让显示器便宜、不易碎，薄膜选用 PET 塑料，光栅由 Dexerials 以卷对卷 UV 纳米压印复制。工艺不是我能改的，所以我把它的限制逐条弄清楚，当作设计输入。母版写在固定的网格上，于是我把光栅周期做了小幅调整：三组光栅（包括 45° 那一组）都能落在网格上，矢量依然闭合。工艺能保证的深度公差足以淹没任何细小的深度差，所以所有光栅共用一个深度；我改用线宽来平衡入耦效率和出射均匀性，并让每条脊都不窄于工艺能稳定复制的最小线宽。"
     ],
     [
      "还不知道的事",
@@ -517,7 +517,7 @@ const allProjects=[
     ],
     [
      "Designing inside a fixed process",
-     "To keep the display cheap and shatter-proof, the film is PET plastic and the gratings will be replicated by roll-to-roll UV nanoimprint at Dexerials. Their process is not mine to change, so I learned its limits one by one and treated them as design inputs. The master is written on a 100 nm grid, so I moved the grating period from about 409 nm to 400 nm: all three gratings, including the 45° one, now fall on that grid while their vectors still close. Depth is held to ±20 nm, enough to swamp any small depth step, so every grating shares one depth. I vary ridge width instead to balance in-coupling efficiency against output uniformity, and keep every ridge at least 150 nm wide."
+     "To keep the display cheap and shatter-proof, the film is PET plastic and the gratings will be replicated by roll-to-roll UV nanoimprint at Dexerials. Their process is not mine to change, so I learned its limits one by one and treated them as design inputs. The master is written on a fixed grid, so I adjusted the grating period slightly: all three gratings, including the 45° one, now fall on that grid while their vectors still close. The depth tolerance the process can hold is enough to swamp any small depth step, so every grating shares one depth. I vary ridge width instead to balance in-coupling efficiency against output uniformity, and keep every ridge above the smallest width the process replicates reliably."
     ],
     [
      "What I do not know yet",

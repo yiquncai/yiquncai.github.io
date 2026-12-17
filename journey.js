@@ -86,7 +86,7 @@ function research() {
       <h3><a href="#ar">${label(ar.title)}</a></h3>
       <p class="card-meta">${label(ar.meta)}</p>
       <p>${label(ar.intro)}</p>
-      <p>${tx('先用 10 人的用户研究确定显示角度，再把卷对卷工艺的限制（100 nm 写场网格、单一深度、±20 nm 公差）当作设计输入。版图已提交，目前所有光学结果均为仿真。', 'A ten-person user study set the display angle first. The limits of the roll-to-roll process (a 100 nm writing grid, one depth, ±20 nm tolerance) then became design inputs. The layout has been submitted; all optical results so far are simulated.')}</p>
+      <p>${tx('先用 10 人的用户研究确定显示角度，再把卷对卷工艺的限制（固定的写场网格、单一深度、有限的深度公差）当作设计输入。版图已提交，目前所有光学结果均为仿真。', 'A ten-person user study set the display angle first. The limits of the roll-to-roll process (a fixed writing grid, one depth, a finite depth tolerance) then became design inputs. The layout has been submitted; all optical results so far are simulated.')}</p>
       ${timeline(ar)}
       <a class="button primary" href="#ar">${tx('读完整的过程', 'Read the full story')}</a>
     </div>
