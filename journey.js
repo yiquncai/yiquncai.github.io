@@ -1,26 +1,252 @@
-const technicalNotes={"bridge": ["<h4>电阻变化怎样成为差分电压</h4><p>以一个通用电桥为例：左支路为 R₁、R₂，右支路为 R₃、Rx，输出取右中点减左中点。此图用于解释方法，不复刻内部接线。</p><div class=\"equation\">Vbridge = Vexc [ Rx / (R₃ + Rx) − R₂ / (R₁ + R₂) ]<br>Vout ≈ G · Vbridge + Voffset</div><p>靠近平衡点时，微小 ΔR 可以近似线性地映射为 ΔV。扩大增益能更充分利用 ADC 量程，但同时放大前端噪声和偏置；量程适配与噪声排查因此相关，却是不同的设计任务。</p>", "<h4>From resistance change to differential voltage</h4><p>For a generic bridge, R₁/R₂ form the left branch and R₃/Rx the right branch; the output is right midpoint minus left midpoint. This explains the method without reproducing internal wiring.</p><div class=\"equation\">Vbridge = Vexc [ Rx / (R₃ + Rx) − R₂ / (R₁ + R₂) ]<br>Vout ≈ G · Vbridge + Voffset</div><p>Near balance, a small ΔR maps approximately linearly to ΔV. Higher gain uses more of the ADC range but also amplifies front-end noise and offset. Range adaptation and noise diagnosis are related, distinct design tasks.</p>"], "dual": ["<h4>四种配置，八个读数</h4><p>A/B 表示 ADC 分配方式，+/− 表示激励方向。下面列出状态组合，不指定实际固件的执行顺序。</p><div class=\"table-scroll\"><table><thead><tr><th>配置</th><th>ADC 1</th><th>ADC 2</th></tr></thead><tbody><tr><td>A，+I</td><td>Rx：U₁x⁺</td><td>Rs：U₂s⁺</td></tr><tr><td>A，−I</td><td>Rx：U₁x⁻</td><td>Rs：U₂s⁻</td></tr><tr><td>B，+I</td><td>Rs：U₁s⁺</td><td>Rx：U₂x⁺</td></tr><tr><td>B，−I</td><td>Rs：U₁s⁻</td><td>Rx：U₂x⁻</td></tr></tbody></table></div><h4>① 反转：先减掉稳定的加性偏置</h4><div class=\"equation\">U⁺ = g I⁺ R + b<br>U⁻ = −g I⁻ R + b<br>ΔU = U⁺ − U⁻ = g (I⁺ + I⁻) R</div><p>这里 I⁺、I⁻ 为正的电流幅值，g 为通道比例因子，b 为两次读数之间保持不变的加性项。相减消去 b；正负电流幅度不必严格相等，但相应的 Rx、Rs 测量必须共享同一个电流组合。</p><h4>② 比值：约去公共激励项</h4><div class=\"equation\">rA = ΔU₁x / ΔU₂s = (g₁/g₂) · (Rx/Rs)<br>rB = ΔU₂x / ΔU₁s = (g₂/g₁) · (Rx/Rs)</div><h4>③ 交换：让通道比例因子互相抵消</h4><div class=\"equation\">rA · rB = (Rx/Rs)²<br>Rx = Rs · √(rA · rB)</div><p class=\"method-note\">以上是解释交换为何有效的理想模型推导，不是已经核实的实际八读数固件公式。它要求交换过程中通道增益稳定、两条路径共享激励，并在切换后充分稳定。随时间变化的偏置、开关路径不对称、参考电阻漂移和传感器自热仍需控制或校准。</p>", "<h4>Four configurations, eight readings</h4><p>A/B denote ADC assignments and +/− the excitation direction. This lists the state combinations, not a verified firmware execution order.</p><div class=\"table-scroll\"><table><thead><tr><th>State</th><th>ADC 1</th><th>ADC 2</th></tr></thead><tbody><tr><td>A, +I</td><td>Rx: U₁x⁺</td><td>Rs: U₂s⁺</td></tr><tr><td>A, −I</td><td>Rx: U₁x⁻</td><td>Rs: U₂s⁻</td></tr><tr><td>B, +I</td><td>Rs: U₁s⁺</td><td>Rx: U₂x⁺</td></tr><tr><td>B, −I</td><td>Rs: U₁s⁻</td><td>Rx: U₂x⁻</td></tr></tbody></table></div><h4>1. Reverse to reject stable additive offsets</h4><div class=\"equation\">U⁺ = g I⁺ R + b<br>U⁻ = −g I⁻ R + b<br>ΔU = U⁺ − U⁻ = g (I⁺ + I⁻) R</div><p>I⁺ and I⁻ are positive current magnitudes, g is the channel scale factor and b is an additive term stable across the pair. Subtraction cancels b. The current magnitudes need not be exactly equal, provided the corresponding Rx and Rs readings share the same current combination.</p><h4>2. Take ratios to reject common excitation</h4><div class=\"equation\">rA = ΔU₁x / ΔU₂s = (g₁/g₂) · (Rx/Rs)<br>rB = ΔU₂x / ΔU₁s = (g₂/g₁) · (Rx/Rs)</div><h4>3. Swap to cancel channel scale factors</h4><div class=\"equation\">rA · rB = (Rx/Rs)²<br>Rx = Rs · √(rA · rB)</div><p class=\"method-note\">This idealized derivation explains why swapping works; it is not a verified formula for the implemented eight-reading firmware. It assumes stable channel gains, shared excitation and sufficient settling. Time-varying offsets, asymmetric switch paths, reference drift and sensor self-heating still require control or calibration.</p>"], "calibration": ["<h4>换算与拟合是两个步骤</h4><div class=\"equation\">ΔC = C⁺ − C⁻ → Rraw = K · ΔC<br>Rcal = a · Rraw² + b · Rraw + c</div><p>第一行描述正负读数差与比例换算思路：K 汇总码值范围、参考与增益等换算因子。它与双 ADC 比值合成是不同层次的运算，不能直接当作八读数算法。第二行才是实际采用的 Excel 拟合校准。</p><ol><li>采集多组配对数据：板卡原始电阻 Rraw 与万用表参考电阻 Rref。</li><li>在 Excel 中拟合 Rref ≈ aRraw² + bRraw + c，每个通道单独得到系数。</li><li>保存系数，对后续读数应用修正，再检查残差 Rcal − Rref。</li><li>用相应传感器的电阻—温度关系换算为温度，并开展完整链路校准。</li></ol><p>二次形式描述已采用的拟合方法；曲线系数是逐通道、逐校准数据集确定的，不能作为通用参数照搬。</p>", "<h4>Conversion and fitting are separate steps</h4><div class=\"equation\">ΔC = C⁺ − C⁻ → Rraw = K · ΔC<br>Rcal = a · Rraw² + b · Rraw + c</div><p>The first line describes subtracting opposite-polarity codes, then apply a scale factor K incorporating code range, reference and gain. This is distinct from dual-ADC ratio combination and is not the eight-reading estimator. The second line is the Excel calibration fit used in the work.</p><ol><li>Collect paired board resistance Rraw and DMM reference resistance Rref at multiple points.</li><li>Fit Rref ≈ aRraw² + bRraw + c in Excel, separately for each channel.</li><li>Store and apply the coefficients, then examine residuals Rcal − Rref.</li><li>Convert resistance to temperature using the sensor relation and proceed to full-chain calibration.</li></ol><p>The quadratic form describes the fitted correction method. Coefficients are specific to a channel and calibration dataset, not universal constants.</p>"]};
-let lang='en';try{lang=localStorage.getItem('yc-language-v2')||'en'}catch{}if(!['zh','en'].includes(lang))lang='en';
-const tx=(a,b)=>lang==='zh'?a:b, label=v=>Array.isArray(v)?v[lang==='zh'?0:1]:v;
-const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
-const statusLabel=s=>tx(({Simulation:'仿真',Planned:'计划中',Measured:'实测',Design:'设计',Emulation:'网络仿真',Prototype:'原型',Published:'已发表'})[s]||s,s);
-const tags=p=>`<div class="result-line">${p.status.map(s=>`<span class="status-tag">${statusLabel(s)}</span>`).join('')}<span>${label(p.result)}</span></div>`;
-const getProject=id=>allProjects.find(p=>p.id===id);
-const projectLink=(p,cls='read-link')=>`<a class="${cls}" href="#${p.id}">${tx('阅读项目','Explore project')} ↗</a>`;
-function projectRow(id){const p=getProject(id);return `<article class="project-row"><a class="project-image" href="#${id}"><img src="assets/${p.image}" alt="${esc(label(p.caption))}" loading="lazy"></a><div class="project-copy"><p class="eyebrow">${label(p.meta)}</p><h4><a href="#${id}">${label(p.title)}</a></h4><p>${label(projectContext[id].intro)}</p>${tags(p)}${projectLink(p)}</div></article>`}
-function selectedWork(){return `<section class="selected-work" id="selected-work"><p class="eyebrow">${tx('研究与工程精选','RESEARCH & ENGINEERING')}</p><h2>${tx('代表工作','Selected Work')}</h2><p class="section-intro">${tx('从光学设计到精密读出，四个连接模型与现实问题的项目。','Four projects connecting optical design, precision readout and real-world questions.')}</p><div class="selected-grid">${['ar','precision','noise','grating'].map((id,i)=>{const p=getProject(id);return `<article class="selected-card"><a href="#${id}" class="selected-image"><img src="assets/${p.image}" alt="${esc(label(p.caption))}"></a><p class="eyebrow">0${i+1} · ${label(p.meta)}</p><h3><a href="#${id}">${label(p.title)}</a></h3><p>${label(projectContext[id].intro)}</p>${tags(p)}${projectLink(p)}</article>`}).join('')}</div></section>`}
-function courseList(c){return `<details class="course-projects"><summary>${tx('课程项目','Course projects')} <span>05 · Cadence / Power electronics / Signals / Networks / IoT</span></summary><ul>${c.projects.map(id=>{const p=getProject(id);return `<li><div><a href="#${id}">${label(p.title)} ↗</a><p>${label(p.result)}</p></div><span class="status-tag">${statusLabel(p.status[0])}</span></li>`}).join('')}</ul></details>`}
-function chapter(c,n){return `<section class="chapter" id="${c.id}"><div class="chapter-heading"><span class="chapter-number">0${n+1}</span><div><p class="eyebrow">${label(c.tag)} · ${c.years}</p><h2>${label(c.name)}</h2><p class="degree">${label(c.degree)}</p></div>${c.logo?`<img class="logo" src="assets/${c.logo}" alt="${esc(label(c.name))}">`:''}</div><div class="chapter-intro ${c.photo?'with-photo':''}"><div><h3>${label(c.theme)}</h3><p>${label(c.intro)}</p><p class="fact">${label(c.fact)} ${c.source?`<a href="${c.source}" target="_blank" rel="noopener">${tx('来源','Source')} ↗</a>`:''}</p>${c.courses?`<details class="courses"><summary>${tx('修读课程与方向','Coursework & areas of study')}</summary><p>${label(c.courses)}</p></details>`:''}</div>${c.photo?`<figure class="stage-photo"><img src="assets/${c.photo}" alt="${esc(label(c.photocap))}" loading="lazy"><figcaption>${label(c.photocap)}</figcaption></figure>`:''}</div>${c.id==='masters'?`<details class="campus-gallery"><summary>${tx('更多 UF 校园回忆 · 3 张','More UF memories · 3 photographs')}</summary><div>${['IMG_0022','IMG_7186','IMG_9277'].map((f,j)=>`<figure><a href="assets/${f}.webp" target="_blank" rel="noopener"><img src="assets/${f}.webp" loading="lazy" alt="${tx('UF 校园回忆','UF campus memory')}"></a><figcaption>${j===1?tx('与 UF 吉祥物合影','With the UF mascot'):tx('UF 毕业时刻','Graduation at UF')}</figcaption></figure>`).join('')}</div></details>${courseList(c)}<div class="group-label">${tx("合作研究","Collaborative research")}</div>${(c.papers||[]).map(projectRow).join('')}`:`<div class="group-label">${tx('这一阶段的项目','PROJECTS FROM THIS CHAPTER')}</div>${c.projects.map(projectRow).join('')}`}</section>`}
-function publicationList(){return `<section class="publications" id="publications"><p class="eyebrow">${tx('论文与合作研究','PAPERS & COLLABORATIONS')}</p><h2>Publications</h2><p class="section-intro">${tx('合作研究涉及传感器数据分析与预测建模。','Collaborative studies in sensor data analysis and predictive modeling.')}</p><ol>${publications.map(p=>`<li><span class="publication-year">${p.year}</span><div><p class="publication-authors">${p.authors.map(a=>a==='Yiqun Cai'?`<strong>${a}${p.corresponding===a?'<sup>*</sup>':''}</strong>`:a).join(', ')}.</p><h3><a href="https://doi.org/${p.doi}" target="_blank" rel="noopener">${p.title}</a></h3><p><em>${p.journal}</em>, ${p.year}.</p>${p.summary?`<p>${label(p.summary)}</p>`:''}<div class="publication-links">${p.pdf?`<a href="documents/${p.pdf}" target="_blank" rel="noopener">PDF ↗</a>`:''}<a href="https://doi.org/${p.doi}" target="_blank" rel="noopener">DOI ↗</a>${`<a href="#${p.id}">${tx('研究与贡献','Study & contribution')} ↗</a>`}</div></div></li>`).join('')}</ol>${publications.some(p=>p.corresponding)?`<p class="publication-note">* ${tx('通讯作者','Corresponding author')}</p>`:''}</section>`}
-function renderJourney(){document.documentElement.lang=lang==='zh'?'zh-CN':'en';document.getElementById('language').textContent=tx('English','中文');document.getElementById('draft-label').textContent=tx('本地审核版 · 2026.11','Local review · November 2026');document.getElementById('topnav').innerHTML=`<a href="#selected-work">${tx('代表工作','Work')}</a><a href="#publications">Publications</a><a href="#chapters">${tx('经历','Journey')}</a><a href="#contact">${tx('联系','Contact')}</a>`;
-document.getElementById('page').innerHTML=`<section class="intro"><div class="intro-copy"><p class="eyebrow">PHOTONICS · ELECTRONICS · MEDICAL AR</p><h1>Yiqun Cai<span>${tx('在光与电之间，不断探索。','Exploring the space<br>between light and electronics.')}</span></h1><p>${tx('我是东京科学大学电气电子工程博士生，研究 PET 衍射波导与医疗 AR 显示。我的经历连接了光学仿真、低噪声电路与传感器测量。','I am a Ph.D. student at the Institute of Science Tokyo, studying PET diffractive waveguides and medical AR. My work connects optical simulation, low-noise electronics and sensor measurement.')}</p><div class="intro-links"><a href="mailto:yiquncai1118@gmail.com">yiquncai1118@gmail.com ↗</a><a href="documents/Yiqun-Cai-CV.pdf" target="_blank" rel="noopener">CV · PDF ↗</a><a href="#ar">${tx('当前研究','Current research')} ↗</a></div></div><figure class="portrait"><img src="assets/portrait.webp" alt="Yiqun Cai"><figcaption>TOKYO, JAPAN</figcaption></figure></section>${selectedWork()}${publicationList()}<div class="journey-layout" id="chapters"><aside class="timeline-nav"><p class="eyebrow">${tx('我的轨迹','THE JOURNEY')}</p>${chapterData.map(c=>`<a href="#${c.id}"><span class="rail-dot"></span><span>${c.years}<small>${label(c.name)}</small></span></a>`).join('')}<a href="#life">${tx('研究之外','Outside research')} ↗</a></aside><div class="chapters">${chapterData.map(chapter).join('')}</div></div><section class="life" id="life"><p class="eyebrow">BEYOND THE LAB</p><div class="life-title"><h2>${tx('生活里的好奇心','Curiosity beyond research')}</h2><p>${tx('户外徒步、潜水、游泳和烹饪。<br>也喜欢用照片留下路上的片刻。','Hiking, diving, swimming and cooking.<br>And photographs of moments along the way.')}</p></div><div class="life-photos">${[['snow.webp',['走进自然','Time outdoors']],['ocean.webp',['水下的世界','Beneath the surface']],['aurora.webp',['沿途的风景','Along the way']]].map(([f,cap])=>`<figure><img src="assets/${f}" loading="lazy" alt="${label(cap)}"><figcaption>${label(cap)}</figcaption></figure>`).join('')}</div><div class="languages"><span>${tx('语言','Languages')}</span><p>${tx('中文 · 母语 / 英语 · 流利 / 日语 · 学习中，可进行简单日常对话','Chinese · Native / English · Fluent / Japanese · Learning; simple everyday conversations')}</p></div></section><section class="contact" id="contact"><p class="eyebrow">LET’S CONNECT</p><h2>${tx('让交流成为下一段探索的起点。','A conversation can begin<br>the next exploration.')}</h2><p>${tx('欢迎就精密测量、模拟电路、衍射光学与 AR 显示开展学术交流。','I welcome conversations about precision measurement, analog circuits, diffractive optics and AR displays.')}</p><a href="mailto:yiquncai1118@gmail.com">yiquncai1118@gmail.com ↗</a></section>`;}
-let activeProject=null;const dlg=document.getElementById('project-dialog');
-function openProject(id){const p=getProject(id);if(!p)return;activeProject=id;const c=projectContext[id],i=lang==='zh'?0:1;
-const figure=(file,cap)=>`<figure class="detail-image"><a href="assets/${file}" target="_blank" rel="noopener"><img src="assets/${file}" alt="${esc(cap)}" loading="lazy"></a><figcaption>${cap}</figcaption></figure>`;
-document.getElementById('dialog-label').textContent=label(p.meta);document.getElementById('dialog-content').innerHTML=`<h2 id="project-title">${label(p.title)}</h2>${tags(p)}<div class="project-detail-layout"><div class="project-story"><section class="plain-intro"><h3>${tx('这个项目在解决什么？','What problem does this address?')}</h3><p>${label(c.intro)}</p></section>${figure(p.image,label(p.caption))}<section><h3>${tx('为什么值得研究？','Why does it matter?')}</h3><p>${label(c.meaning)}</p></section>${p.sections[i].map(([t,b],n)=>`<section><h3>${t}</h3><p>${b}</p></section>${id==='precision'&&[1,3,4].includes(n)?`<section class="technical-panel">${label(technicalNotes[{1:'bridge',3:'dual',4:'calibration'}[n]])}</section>`:''}${id==='noise'&&[2,3].includes(n)?figure(c.gallery[n-2][0],label(c.gallery[n-2][1])):''}${id.startsWith('paper')&&n===3?figure(c.gallery[0][0],label(c.gallery[0][1])):''}${id==='ar'&&[0,4,6].includes(n)?figure(c.gallery[{0:0,4:1,6:2}[n]][0],label(c.gallery[{0:0,4:1,6:2}[n]][1])):''}`).join('')}${id==='ar'||id==='noise'||id.startsWith('paper')?'':id==='grating'?figure(c.gallery[0][0],label(c.gallery[0][1]))+`<div class="field-comparison">${c.gallery.slice(1).map(([f,cap])=>figure(f,label(cap))).join('')}</div>`:c.gallery.map(([f,cap])=>figure(f,label(cap))).join('')}</div><aside class="project-sources">${p.pdf?`<p><a href="documents/${p.pdf}" target="_blank" rel="noopener">${tx("阅读全文 · PDF","Read full paper · PDF")} ↗</a></p>`:''}${p.paper?`<p>${p.paper}</p><a href="https://doi.org/${p.doi}" target="_blank" rel="noopener">DOI: ${p.doi} ↗</a>`:''}<p><a class="permalink" href="#${id}">${tx('项目独立链接','Project permalink')} ↗</a></p><button id="copy-project-link" class="copy-link">${tx('复制项目链接','Copy project link')}</button><p id="copy-status" role="status"></p><div class="source-thumbs">${[[p.image,p.caption],...c.gallery].map(([f,cap])=>`<a href="assets/${f}" target="_blank" rel="noopener"><img src="assets/${f}" alt="${esc(label(cap))}"><span>${label(cap)}</span></a>`).join('')}</div></aside></div>`;
-if(!dlg.open)dlg.showModal();dlg.scrollTop=0;document.body.classList.add('dialog-open');
-document.getElementById('copy-project-link').onclick=async()=>{try{await navigator.clipboard.writeText(new URL('#'+id,location.href).href);document.getElementById('copy-status').textContent=tx('链接已复制','Link copied')}catch{document.getElementById('copy-status').textContent=new URL('#'+id,location.href).href}};
+/* Rendering for yiquncai.github.io. Content lives in research-data.js as [中文, English] pairs. */
+let lang = 'en';
+try { lang = localStorage.getItem('yc-language-v2') || 'en'; } catch {}
+const urlLang = new URLSearchParams(location.search).get('lang');
+if (['zh', 'en'].includes(urlLang)) lang = urlLang;
+if (!['zh', 'en'].includes(lang)) lang = 'en';
+
+const tx = (zh, en) => (lang === 'zh' ? zh : en);
+const label = v => (Array.isArray(v) ? v[lang === 'zh' ? 0 : 1] : v);
+const esc = s => String(s).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+const getProject = id => allProjects.find(p => p.id === id);
+const EMAIL = 'yiquncai1118@gmail.com';
+
+const STATUS = {
+  Simulation: ['仿真', 'Simulation', 'sim'], Design: ['设计', 'Design', 'sim'], Emulation: ['网络仿真', 'Emulation', 'sim'],
+  Measured: ['实测', 'Measured', 'measured'], Prototype: ['原型', 'Prototype', 'measured'],
+  Planned: ['计划中', 'Planned', 'planned'], Published: ['已发表', 'Published', 'published']
+};
+const tag = s => `<span class="tag tag-${(STATUS[s] || [])[2] || 'sim'}">${label(STATUS[s] || [s, s])}</span>`;
+const tags = p => p.status.map(tag).join('');
+const img = (file, alt, cls = '') => `<img ${cls ? `class="${cls}" ` : ''}src="assets/${file}" alt="${esc(alt)}" loading="lazy">`;
+
+/* ---------- hero ---------- */
+function hero() {
+  return `<section class="hero" id="top">
+  <div class="hero-copy">
+    <h1>${tx('我做光学和电子仪器，直到每个数字都经得起追问。', 'I build optical and electronic instruments, and keep at them until the numbers can be trusted.')}</h1>
+    <p class="lead">${tx('我是蔡逸群，东京科学大学电气电子工程博士生，正在为手术用 AR 眼镜设计衍射波导。在此之前，我在上海做了两年半导体设备的精密测温电路。', 'I’m Yiqun Cai, a Ph.D. student in Electrical and Electronic Engineering at the Institute of Science Tokyo. I am designing a diffractive waveguide for surgical AR glasses. Before that I spent two years building precision temperature readout electronics for semiconductor equipment.')}</p>
+    <p class="interests"><span>${tx('研究兴趣', 'Research interests')}</span>${tx('面向成像与传感的纳米加工光学；加工误差分析；精密光电仪器', 'Nanofabricated optics for imaging and sensing; fabrication-error analysis; precision optoelectronic instrumentation')}</p>
+    <div class="actions">
+      <a class="button primary" href="#ar">${tx('看我现在的研究', 'Read about my current research')}</a>
+      <a class="button" href="documents/Yiqun-Cai-CV.pdf" target="_blank" rel="noopener">${tx('下载简历（PDF）', 'Download CV (PDF)')}</a>
+      <a class="button" href="mailto:${EMAIL}">${EMAIL}</a>
+    </div>
+  </div>
+  <figure class="portrait"><img src="assets/portrait.webp" alt="${tx('蔡逸群', 'Portrait of Yiqun Cai')}" width="800" height="800"></figure>
+</section>`;
 }
-function syncHash(){let id=location.hash.slice(1);if(id==='temperature'){id='precision';history.replaceState(null,'','#precision')}if(getProject(id)){openProject(id)}else if(dlg.open){activeProject=null;dlg.close()}}
-document.getElementById('close-dialog').onclick=()=>dlg.close();dlg.addEventListener('close',()=>{document.body.classList.remove('dialog-open');if(activeProject&&location.hash==='#'+activeProject)history.replaceState(null,'',location.pathname+location.search);activeProject=null});dlg.addEventListener('click',e=>{if(e.target===dlg){const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()}});
-document.getElementById('language').onclick=()=>{lang=lang==='zh'?'en':'zh';try{localStorage.setItem('yc-language-v2',lang)}catch{}renderJourney();if(activeProject)openProject(activeProject)};
-window.addEventListener('hashchange',syncHash);renderJourney();syncHash();
+
+/* ---------- signature: the path so far, drawn as a ray in a waveguide ---------- */
+function waveguide() {
+  const top = 132, bot = 184;
+  const stops = [270, 480, 690, 900];
+  const pts = [[70, 46], [70, top], [165, bot]];
+  stops.forEach((x, i) => { pts.push([x, top]); pts.push([i < 3 ? x + 105 : 975, bot]); });
+  pts.push([1048, top], [1048, 58]);
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join('');
+  const short = [['西安', 'Xi’an'], ['盖恩斯维尔', 'Gainesville'], ['上海', 'Shanghai'], ['东京', 'Tokyo']];
+  const role = [['本科 · 光电', 'B.Eng. · optoelectronics'], ['硕士 · 电子与计算机', 'M.S. · ECE'], ['硬件工程师', 'Hardware engineer'], ['博士在读', 'Ph.D. student']];
+  const hatch = (x, w) => Array.from({ length: Math.floor(w / 7) }, (_, k) => `<line x1="${x + 3 + k * 7}" y1="${top - 9}" x2="${x + 3 + k * 7}" y2="${top}"/>`).join('');
+  return `<section class="path" aria-label="${tx('我的轨迹', 'My path so far')}">
+  <svg class="path-svg" viewBox="0 0 1120 214" role="img" aria-hidden="true" focusable="false">
+    <rect class="film" x="30" y="${top}" width="1060" height="${bot - top}" rx="6"/>
+    <g class="hatch">${hatch(44, 54)}${hatch(1022, 54)}</g>
+    <path class="ray" d="${d}" pathLength="1"/>
+    <path class="ray-head" d="M1040 64l8 -14l8 14z"/>
+    ${chapterData.map((c, i) => `<a href="#${c.id}" class="stop" style="--i:${i}"><circle cx="${stops[i]}" cy="${top}" r="7"/><text x="${stops[i]}" y="${top - 54}" class="stop-years">${c.years.replace(/\s+/g, ' ')}</text><text x="${stops[i]}" y="${top - 33}" class="stop-place">${label(short[i])}</text><text x="${stops[i]}" y="${top - 15}" class="stop-role">${label(role[i])}</text></a>`).join('')}
+    <text x="70" y="34" class="stop-role mid">${tx('入射', 'in')}</text><text x="1048" y="40" class="stop-role mid">${tx('下一站', 'next')}</text>
+  </svg>
+  <ol class="path-list">${chapterData.map((c, i) => `<li><a href="#${c.id}"><b>${c.years}</b> ${label(short[i])} · ${label(role[i])}</a></li>`).join('')}</ol>
+  <p class="path-note">${tx('把到目前为止的路画成光在波导里走的样子：从一端入射，反射几次，再朝眼睛出射。', 'My path so far, drawn the way light travels in a waveguide: in at one end, a few reflections, then out toward the eye.')}</p>
+</section>`;
+}
+
+/* ---------- research ---------- */
+function timeline(p) {
+  return `<ol class="timeline">${p.timeline.map(([state, when, what]) => `<li class="${state}"><span>${label(when)}</span>${label(what)}</li>`).join('')}</ol>`;
+}
+function research() {
+  const ar = getProject('ar');
+  const card = id => { const p = getProject(id); return `<article class="card">
+    <a class="card-figure" href="#${id}" tabindex="-1" aria-hidden="true">${img(p.image, label(p.caption))}</a>
+    <div class="tags">${tags(p)}</div>
+    <h3><a href="#${id}">${label(p.title)}</a></h3>
+    <p class="card-meta">${label(p.meta)}</p>
+    <p>${label(p.intro)}</p>
+    <p class="stat"><b>${p.stat.value}</b><span>${label(p.stat.label)}</span></p>
+    <a class="more" href="#${id}">${tx('读完整的过程', 'Read the full story')}</a>
+  </article>`; };
+  return `<section class="block" id="research">
+  <h2>${tx('研究与工程', 'Research and engineering')}</h2>
+  <p class="block-intro">${tx('四件工作，从最近的开始。点开每一件，都能看到完整的过程、配图，以及还没有解决的问题。', 'Four pieces of work, most recent first. Each opens to the full story, its figures, and what is still unknown.')}</p>
+  <article class="feature">
+    <div class="feature-copy">
+      <div class="tags">${tags(ar)}<span class="now">${tx('进行中', 'Current work')}</span></div>
+      <h3><a href="#ar">${label(ar.title)}</a></h3>
+      <p class="card-meta">${label(ar.meta)}</p>
+      <p>${label(ar.intro)}</p>
+      <p>${tx('先用 10 人的用户研究确定显示角度，再把卷对卷工艺的限制（100 nm 写场网格、单一深度、±20 nm 公差）当作设计输入。版图已提交，目前所有光学结果均为仿真。', 'A ten-person user study set the display angle first. The limits of the roll-to-roll process (a 100 nm writing grid, one depth, ±20 nm tolerance) then became design inputs. The layout has been submitted; all optical results so far are simulated.')}</p>
+      ${timeline(ar)}
+      <a class="button primary" href="#ar">${tx('读完整的过程', 'Read the full story')}</a>
+    </div>
+    <a class="feature-figure" href="#ar" tabindex="-1" aria-hidden="true">${img('ar-gaze.svg', label(ar.caption))}</a>
+  </article>
+  <div class="cards">${['precision', 'noise', 'grating'].map(card).join('')}</div>
+</section>`;
+}
+
+function why() {
+  return `<section class="why" id="why">
+  <h2>${tx('为什么“便宜”是我的设计指标', 'Why low cost is part of my specification')}</h2>
+  <p>${tx('我在青海西宁长大。小时候家里人要做眼科检查，常常得去邻省条件更好的医院。所以在我的工作里，成本从第一天起就写在指标里：一张能在塑料薄膜上卷对卷生产的显示膜，一台小医院也买得起的仪器。', 'I grew up in Xining, in Qinghai Province. When someone in my family needed an eye exam, we often travelled to a neighbouring province where the hospitals were better equipped. So in my work, cost is in the specification from the first day: a display film that can be made roll-to-roll on plastic, an instrument a smaller hospital could afford to own.')}</p>
+</section>`;
+}
+
+/* ---------- journey ---------- */
+function row(id) {
+  const p = getProject(id);
+  return `<li class="row"><a class="row-thumb" href="#${id}" tabindex="-1" aria-hidden="true">${img(p.image, label(p.caption))}</a><div><h4><a href="#${id}">${label(p.title)}</a></h4><p>${label(p.result)}</p></div>${tag(p.status[0])}</li>`;
+}
+function chapter(c) {
+  const featured = ['ar', 'precision', 'noise', 'grating'];
+  const main = c.projects.filter(id => !featured.includes(id));
+  const feat = c.projects.filter(id => featured.includes(id));
+  const logos = { undergraduate: 'xidian.png', masters: 'uf.svg', industry: 'ueascend.png' };
+  return `<section class="chapter" id="${c.id}">
+  <div class="chapter-side"><p class="years">${c.years}</p>${logos[c.id] ? `<img class="logo" src="assets/${logos[c.id]}" alt="" loading="lazy">` : ''}</div>
+  <div class="chapter-main">
+    <h3>${label(c.name)}</h3>
+    <p class="degree">${label(c.degree)}</p>
+    <div class="chapter-body${c.photo ? ' has-photo' : ''}">
+      <div>
+        <p class="theme">${label(c.theme)}</p>
+        <p>${label(c.intro)}</p>
+        <p class="fact">${label(c.fact)}</p>
+        ${c.extra ? `<p class="fact">${label(c.extra)}</p>` : ''}
+      </div>
+      ${c.photo ? `<figure class="photo">${img(c.photo, label(c.photocap))}<figcaption>${label(c.photocap)}</figcaption></figure>` : ''}
+    </div>
+    ${feat.length ? `<p class="see">${tx('这一阶段的代表工作：', 'Featured work from these years: ')}${feat.map(id => `<a href="#${id}">${label(getProject(id).title)}</a>`).join(tx('；', '; '))}</p>` : ''}
+    ${main.length ? `<ul class="rows">${main.map(row).join('')}</ul>` : ''}
+    ${c.courses2 ? `<h4 class="sub">${tx('其他课程项目', 'Other course projects')}</h4><ul class="plain">${c.courses2.map(id => { const p = getProject(id); return `<li><a href="#${id}">${label(p.title)}</a><span>${label(p.result)}</span></li>`; }).join('')}</ul>` : ''}
+    ${c.id === 'masters' ? `<div class="strip">${[['IMG_0022.webp', ['毕业那天', 'Graduation day']], ['IMG_7186.webp', ['和 UF 吉祥物合影', 'With the UF mascot']], ['uf-gate.webp', ['校门口', 'At the campus gate']]].map(([f, cap]) => `<figure>${img(f, label(cap))}<figcaption>${label(cap)}</figcaption></figure>`).join('')}</div>` : ''}
+  </div>
+</section>`;
+}
+function journey() {
+  return `<section class="block" id="journey">
+  <h2>${tx('一路走来', 'The journey')}</h2>
+  <p class="block-intro">${tx('四个地方，四段经历。每一段都留下了一点带到下一站的东西。', 'Four places, four stretches of work. Each one left me something to carry into the next.')}</p>
+  ${chapterData.map(chapter).join('')}
+</section>`;
+}
+
+/* ---------- publications ---------- */
+function pubs() {
+  return `<section class="block" id="publications">
+  <h2>${tx('论文', 'Publications')}</h2>
+  <p class="block-intro">${tx('这些是与合作者完成的数据分析类论文，方向与我现在的光学研究不同。每篇都注明了我的角色。', 'These are data-analysis papers written with collaborators, in a different area from my current optics research. My role is stated for each.')}</p>
+  <ol class="pubs">${publications.map(p => `<li><span class="pub-year">${p.year}</span><div>
+    <p class="pub-title"><a href="https://doi.org/${p.doi}" target="_blank" rel="noopener">${p.title}</a></p>
+    <p class="pub-meta">${p.authors.map(a => a === 'Yiqun Cai' ? `<strong>Yiqun Cai${p.corresponding ? '*' : ''}</strong>` : a).join(', ')}. <em>${p.journal}</em>, ${p.year}.</p>
+    ${p.role ? `<p class="pub-meta">${label(p.role)}</p>` : ''}
+    <p class="pub-links"><a href="https://doi.org/${p.doi}" target="_blank" rel="noopener">DOI ${p.doi}</a>${p.pdf ? `<a href="documents/${p.pdf}" target="_blank" rel="noopener">PDF</a>` : ''}${p.project ? `<a href="#${p.id}">${tx('研究内容与我的贡献', 'The study and my contribution')}</a>` : ''}</p>
+  </div></li>`).join('')}</ol>
+  <p class="pub-note">* ${tx('通讯作者', 'Corresponding author')}</p>
+</section>`;
+}
+
+/* ---------- life ---------- */
+function life() {
+  const groups = [
+    [['水下', 'Under water'], [['life/dive-ok.webp', ['水肺潜水，2024', 'Scuba diving, 2024']], ['ocean.webp', ['乌贼、小丑鱼和海鳗', 'A cuttlefish, clownfish and a moray']], ['life/dive-swim.webp', ['沿着珊瑚礁', 'Along the reef']]]],
+    [['高处', 'Up high'], [['life/summit.webp', ['登顶的早晨', 'A summit morning']], ['life/arch.webp', ['犹他州，精致拱门', 'Delicate Arch, Utah']], ['life/badlands.webp', ['荒原上', 'Out over the badlands']], ['life/trail.webp', ['半路歇一会儿', 'A rest on the trail']]]],
+    [['很冷的地方', 'Cold places'], [['aurora.webp', ['极光下', 'Under the aurora']], ['life/sled.webp', ['狗拉雪橇的地方', 'Dog-sledding country']], ['life/ski.webp', ['雪道上', 'On the slopes']], ['snow.webp', ['下雪了', 'Snowfall']]]],
+    [['离家近一点', 'Closer to home'], [['life/hanfu.webp', ['穿一次汉服', 'In hanfu']], ['life/dog.webp', ['和一位小朋友', 'With a small friend']], ['life/saltflat.webp', ['盐湖边', 'On a salt flat']], ['life/sunset.webp', ['海边日落', 'Sunset on the coast']]]]
+  ];
+  return `<section class="block life" id="life">
+  <h2>${tx('实验室之外', 'Outside the lab')}</h2>
+  <p class="block-intro">${tx('徒步、潜水、滑雪、做饭。出门的时候我喜欢带上相机。', 'Hiking, diving, skiing and cooking. I like to take a camera along.')}</p>
+  ${groups.map(([name, photos]) => `<div class="album"><h3>${label(name)}</h3><div class="album-row n${photos.length}">${photos.map(([f, cap]) => `<figure><a href="assets/${f}" target="_blank" rel="noopener">${img(f, label(cap))}</a><figcaption>${label(cap)}</figcaption></figure>`).join('')}</div></div>`).join('')}
+  <p class="languages"><span>${tx('语言', 'Languages')}</span>${tx('中文（母语）；英语（流利）；日语（学习中，可以进行简单的日常对话）', 'Chinese (native); English (fluent); Japanese (learning, simple everyday conversation)')}</p>
+</section>`;
+}
+
+function contact() {
+  return `<section class="contact" id="contact">
+  <h2>${tx('给我写信', 'Write to me')}</h2>
+  <p>${tx('欢迎聊精密测量、模拟电路、衍射光学和 AR 显示，也欢迎只是打个招呼。', 'I’m glad to talk about precision measurement, analog circuits, diffractive optics and AR displays, or just to say hello.')}</p>
+  <div class="actions"><a class="button primary" href="mailto:${EMAIL}">${EMAIL}</a><a class="button" href="documents/Yiqun-Cai-CV.pdf" target="_blank" rel="noopener">${tx('下载简历（PDF）', 'Download CV (PDF)')}</a></div>
+</section>`;
+}
+
+/* ---------- page ---------- */
+function render() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.getElementById('language').textContent = tx('English', '中文');
+  document.getElementById('updated').textContent = tx('更新于 2026 年 12 月', 'Updated December 2026');
+  document.getElementById('totop').textContent = tx('回到顶部', 'Back to top');
+  document.getElementById('close-dialog').textContent = tx('关闭', 'Close');
+  document.querySelector('.skip').textContent = tx('跳到研究部分', 'Skip to research');
+  document.getElementById('topnav').innerHTML = [['research', ['研究', 'Research']], ['journey', ['经历', 'Journey']], ['publications', ['论文', 'Publications']], ['life', ['生活', 'Outside the lab']], ['contact', ['联系', 'Contact']]].map(([id, t]) => `<a href="#${id}">${label(t)}</a>`).join('');
+  document.getElementById('page').innerHTML = hero() + waveguide() + research() + why() + journey() + pubs() + life() + contact();
+}
+
+/* ---------- project dialog ---------- */
+let activeProject = null;
+const dlg = document.getElementById('project-dialog');
+function figure(f) { return `<figure class="detail-figure"><a href="assets/${f[0]}" target="_blank" rel="noopener">${img(f[0], label(f[1]))}</a><figcaption>${label(f[1])}</figcaption></figure>`; }
+function openProject(id) {
+  const p = getProject(id); if (!p) return;
+  activeProject = id;
+  const i = lang === 'zh' ? 0 : 1;
+  const endFigs = Object.keys(p.figs || {}).filter(k => k.startsWith('end')).map(k => figure(p.figs[k])).join('');
+  const pub = publications.find(x => x.id === id);
+  document.getElementById('dialog-label').textContent = label(p.meta);
+  document.getElementById('dialog-content').innerHTML = `<article class="detail">
+    <div class="tags">${tags(p)}</div>
+    <h2 id="project-title">${label(p.title)}</h2>
+    <p class="detail-lead">${label(p.intro)}</p>
+    <p class="detail-result">${label(p.result)}</p>
+    ${p.sections[i].map(([t, b], n) => `<section><h3>${t}</h3><p>${b}</p>${p.figs && p.figs[n] ? figure(p.figs[n]) : ''}${p.notes && p.notes[n] ? `<details class="note"><summary>${tx('用公式把这一步写清楚', 'The same step, in equations')}</summary>${label(technicalNotes[p.notes[n]])}</details>` : ''}</section>`).join('')}
+    ${p.timeline ? `<section><h3>${tx('时间线', 'Timeline')}</h3>${timeline(p)}</section>` : ''}
+    ${endFigs}
+    <footer class="detail-foot">
+      ${pub ? `<a class="button" href="https://doi.org/${pub.doi}" target="_blank" rel="noopener">DOI ${pub.doi}</a>${pub.pdf ? `<a class="button" href="documents/${pub.pdf}" target="_blank" rel="noopener">${tx('阅读全文（PDF）', 'Read the paper (PDF)')}</a>` : ''}` : ''}
+      <button id="copy-link" class="button" type="button">${tx('复制这个项目的链接', 'Copy a link to this project')}</button><span id="copy-status" role="status"></span>
+    </footer>
+  </article>`;
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
+  document.body.classList.add('dialog-open');
+  document.getElementById('copy-link').onclick = async () => {
+    const url = new URL('#' + id, location.href).href, out = document.getElementById('copy-status');
+    try { await navigator.clipboard.writeText(url); out.textContent = tx('链接已复制', 'Link copied'); } catch { out.textContent = url; }
+  };
+}
+function syncHash() {
+  let id = decodeURIComponent(location.hash.slice(1));
+  if (id === 'temperature') id = 'precision';
+  if (getProject(id)) { openProject(id); return; }
+  if (dlg.open) { activeProject = null; dlg.close(); }
+  const target = id && document.getElementById(id);
+  if (target) target.scrollIntoView();
+}
+document.getElementById('close-dialog').onclick = () => dlg.close();
+dlg.addEventListener('close', () => {
+  document.body.classList.remove('dialog-open');
+  if (activeProject && location.hash === '#' + activeProject) history.replaceState(null, '', location.pathname + location.search);
+  activeProject = null;
+});
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+document.getElementById('language').onclick = () => {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  try { localStorage.setItem('yc-language-v2', lang); } catch {}
+  document.body.classList.add('no-intro');
+  render();
+  if (activeProject) openProject(activeProject);
+};
+window.addEventListener('hashchange', syncHash);
+render();
+syncHash();
